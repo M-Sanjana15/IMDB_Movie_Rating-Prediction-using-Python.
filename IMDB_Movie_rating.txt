@@ -1,0 +1,313 @@
+import pandas as pd
+import numpy as np
+import matplotlib.pyplot as plt
+%matplotlib inline
+from scipy import stats
+import seaborn as sns
+from sklearn.linear_model import LinearRegression
+
+from sklearn.model_selection import GridSearchCV
+from sklearn.linear_model import LogisticRegression
+from sklearn.preprocessing import OneHotEncoder, MinMaxScaler
+from sklearn.model_selection import train_test_split
+from sklearn.ensemble import RandomForestRegressor
+from sklearn.ensemble import GradientBoostingRegressor
+from sklearn.metrics import mean_squared_error, r2_score
+
+#Import the Movie Dataset
+df = pd.read_csv('IMDb Movies India.csv', encoding='ISO-8859-1')
+df.head()
+
+df.shape
+
+df.dropna(subset=['Rating'], inplace=True)
+
+df['Genre'].fillna('Unknown', inplace=True)
+
+# Extract numeric values from 'Duration' and convert to integers
+df['Duration'] = df['Duration'].str.extract(r'(\d+)').astype(float)
+
+# Impute missing values in 'Duration' with the median
+df['Duration'].fillna(df['Duration'].median(), inplace=True)
+
+df.dropna(subset=['Actor 1', 'Actor 2', 'Actor 3'], inplace=True)
+
+df.duplicated().sum()
+
+df.dtypes
+
+df['Year'] = df['Year'].str.extract(r'(\d+)').astype(int)
+
+df['Votes'] = df['Votes'].str.extract(r'(\d+)').astype(int)
+
+df.head()
+
+# Define the numerical columns you want to check for outliers
+numerical_columns = ['Year', 'Votes']
+
+# Create box plots before removing outliers
+plt.figure(figsize=(10, 6))
+plt.suptitle('Box Plots Before Removing Outliers', fontsize=16)
+
+for i, column in enumerate(numerical_columns, 1):
+    plt.subplot(2, 2, i)
+    df.boxplot(column=[column])
+    plt.title(f'{column}')
+
+plt.tight_layout()
+plt.show()
+
+# Calculate z-scores for numerical columns
+z_scores = pd.DataFrame()
+for column in numerical_columns:
+    z_scores[column] = (df[column] - df[column].mean()) / df[column].std()
+
+plt.suptitle('Box Plots After Removing Outliers', fontsize=16)
+
+# Set a z-score threshold to identify outliers (e.g., 2 or -2 for a 95% confidence interval)
+z_score_threshold = 2
+
+# Identify outliers based on z-scores
+outliers = z_scores[(z_scores.abs() > z_score_threshold).any(axis=1)]
+
+# Display the number of rows after removing outliers
+print("Number of rows after removing outliers:", len(df))
+
+df = df[~((z_scores.abs() > z_score_threshold).any(axis=1))]
+
+# Create box plots after removing outliers
+plt.figure(figsize=(10, 6))
+
+
+for i, column in enumerate(numerical_columns, 1):
+    plt.subplot(2, 2, i)
+    df.boxplot(column=[column])
+    plt.title(f'{column}')
+
+plt.tight_layout()
+plt.show()
+
+# rating analysis
+plt.figure(figsize=(10, 6))
+sns.histplot(data=df, x='Rating', bins=30, kde=True,color='black')
+plt.title('Distribution of IMDB Movie Ratings')
+plt.xlabel('Rating')
+plt.ylabel('Frequency')
+plt.show()
+
+plt.figure(figsize=(10, 6))
+sns.histplot(data=df, x='Votes', bins=30, kde=True)
+plt.title('Distribution of Votes')
+plt.xlabel('Number of Votes')
+plt.ylabel('Frequency')
+plt.show()
+
+# Count the number of movies directed by each director
+director_counts = df['Director'].value_counts()
+
+# Select the top 10 directors with the most movies directed
+top_10_directors = director_counts.head(10)
+
+# Create a bar plot to visualize the top 10 directors with the most movies directed
+plt.figure(figsize=(12, 6))
+plt.bar(top_10_directors.index, top_10_directors.values,color='purple')
+plt.title('Top 10 Directors with the Most Movies Directed')
+plt.xlabel('Director')
+plt.ylabel('Number of Movies Directed')
+plt.xticks(rotation=90)
+plt.show()
+
+# Count the number of movies in which each actor starred
+actor_counts = df[['Actor 1', 'Actor 2', 'Actor 3']].stack().value_counts()
+
+# Select the top 10 actors with the most movie appearances
+top_10_actors = actor_counts.head(10)
+
+# Create a bar plot to visualize the top 10 actors with the most movie appearances
+plt.figure(figsize=(12, 6))
+plt.bar(top_10_actors.index, top_10_actors.values,  color='RED')
+plt.title('Top 10 Actors with the Most Movie Appearances')
+plt.xlabel('Actor')
+plt.ylabel('Number of Movie Appearances')
+plt.xticks(rotation=90)
+plt.show()
+
+# Create a bar plot to visualize the top 10 actors with the most movie appearances
+plt.figure(figsize=(12, 6))
+plt.bar(top_10_actors.index, top_10_actors.values,  color='RED')
+plt.title('Top 10 Actors with the Most Movie Appearances')
+plt.xlabel('Actor')
+plt.ylabel('Number of Movie Appearances')
+plt.xticks(rotation=90)
+plt.show()
+
+# Group the data by director and find the maximum rating within each group
+directors_max_rating = df.groupby('Director')['Rating'].max()
+
+# Sort the directors by their highest rating in descending order and select the top 10
+top_10_directors = directors_max_rating.sort_values(ascending=False).head(10)
+
+plt.figure(figsize=(12, 6))
+plt.bar(top_10_directors.index, top_10_directors.values)
+plt.title('Top 10 Directors with the Highest-Rated Movies')
+plt.xlabel('Director')
+plt.ylabel('Maximum Rating')
+plt.xticks(rotation=90)
+plt.show()
+
+# Group the data by director and find the maximum rating within each group
+directors_max_rating = df.groupby('Director')['Rating'].max()
+
+# Sort the directors by their highest rating in descending order and select the top 10
+top_10_directors = directors_max_rating.sort_values(ascending=False).head(10)
+
+# Create a bar plot to visualize the top 10 directors with the highest-rated movies
+plt.figure(figsize=(12, 6))
+plt.bar(top_10_directors.index, top_10_directors.values,color='black')
+plt.title('Top 10 Directors with the Highest-Rated Movies')
+plt.xlabel('Director')
+plt.ylabel('Maximum Rating')
+plt.xticks(rotation=90)
+plt.show()
+
+# Group the data by genre and calculate the mean rating for each genre
+genre_mean_ratings = df.groupby('Genre')['Rating'].mean()
+
+# Sort the genres by mean rating in descending order and select the top 10
+top_10_genres = genre_mean_ratings.sort_values(ascending=False).head(10)
+
+# Create a bar plot to visualize the top 10 highly rated genres
+plt.figure(figsize=(12, 6))
+plt.bar(top_10_genres.index, top_10_genres.values, color='green')
+plt.title('Top 10 Highly Rated Movie Genres')
+plt.xlabel('Genre')
+plt.ylabel('Mean Rating')
+plt.xticks(rotation=90)
+plt.show()
+
+plt.figure(figsize=(10, 6))
+plt.scatter(df['Duration'], df['Rating'], alpha=0.5, color='orange')
+plt.xlabel('Duration (minutes)')
+plt.ylabel('Rating')
+plt.title('Duration vs Rating')
+plt.show()
+
+X = df.drop('Rating', axis=1)
+y = df['Rating']
+
+# Specify the categorical columns to be one-hot encoded
+categorical_columns = ['Name', 'Genre', 'Director',
+       'Actor 1', 'Actor 2', 'Actor 3']
+
+# Initialize the OneHotEncoder
+ohe = OneHotEncoder(sparse_output=False)
+
+# Fit and transform the categorical columns
+X_categorical_encoded = ohe.fit_transform(X[categorical_columns])
+
+# Retrieve feature names for the encoded columns
+feature_names = []
+for i, col in enumerate(categorical_columns):
+    categories = ohe.categories_[i]
+    for category in categories:
+        feature_names.append(f"{col}_{category}")
+
+# Create a DataFrame for the encoded features
+X_categorical_encoded_df = pd.DataFrame(X_categorical_encoded, columns=feature_names)
+X_categorical_encoded_df.head()
+
+# Specify the numerical columns to be scaled
+numerical_columns = ['Year', 'Duration', 'Votes']
+
+# Initialize the StandardScaler
+scaler = MinMaxScaler()
+
+# Fit and transform the selected numerical columns
+X_numeric_scaled = scaler.fit_transform(X[numerical_columns])
+
+# Create a DataFrame for the scaled features
+X_numeric_scaled_df = pd.DataFrame(X_numeric_scaled, columns=numerical_columns)
+X_numeric_scaled_df.head()
+
+# combine the scaled columns and onehotencoded columns
+X_final = pd.concat([X_numeric_scaled_df, X_categorical_encoded_df, ], axis=1)
+X_final.head()
+
+# Instantiate StandardScaler
+scaler = MinMaxScaler()
+
+# Reshape 'Rating' to a 2D array for StandardScaler
+y_scaled = scaler.fit_transform(df['Rating'].values.reshape(-1, 1))
+
+# Convert 'y_scaled' back to a DataFrame
+y = pd.DataFrame(y_scaled, columns=['Rating'])
+
+# Split the data into training and testing data 
+
+X_train, X_test, y_train, y_test = train_test_split(X_final, y, test_size=0.3, random_state=42)
+
+# Create a Linear Regression model
+lr_model = LinearRegression()
+
+# Fit the model on the training data
+lr_model.fit(X_train, y_train)
+
+# Make predictions on the test data
+y_pred_test = lr_model.predict(X_test)
+y_pred_train = lr_model.predict(X_train)
+
+# Evaluate the model
+mse_test = mean_squared_error(y_test, y_pred_test)
+r2_test = r2_score(y_test, y_pred_test)
+mse_train = mean_squared_error(y_train, y_pred_train)
+r2_train = r2_score(y_train, y_pred_train)
+
+print(f"Test Mean Squared Error : {mse_test}")
+print(f"Test R-squared (R^2) Score: {r2_test}")
+
+print(f"Train Mean Squared Error : {mse_train}")
+print(f"Train R-squared (R^2) Score: {r2_train}")
+
+# Create a scatter plot for the test data
+plt.figure(figsize=(8, 6))
+plt.scatter(y_test, y_pred_test, alpha=0.5, color='darkgreen', label='Actual vs Predicted (Test Data)')
+plt.title('Actual vs Predicted Values')
+plt.xlabel('Actual Values')
+plt.ylabel('Predicted Values')
+plt.legend()
+plt.grid(True)
+
+# Show the plot
+plt.show()
+
+# Evaluate the model
+mse_test = mean_squared_error(y_test, y_pred_test)
+r2_test = r2_score(y_test, y_pred_test)
+mse_train = mean_squared_error(y_train, y_pred_train)
+r2_train = r2_score(y_train, y_pred_train)
+
+print("Random Forest Regressor Model Evaluation:")
+print(f"Test Mean Squared Error: {mse_test}")
+print(f"Test R-squared (R^2) Score: {r2_test}")
+print(f"Train Mean Squared Error: {mse_train}")
+print(f"Train R-squared (R^2) Score: {r2_train}")
+
+best_rf_model = RandomForestClassifier(random_state=42)
+best_rf_model.fit(X_train, y_train)
+# Get feature importances from the best model
+feature_importances = best_rf_model.feature_importances_
+
+# Get the column names of your feature data 
+feature_names = X_final.columns 
+# Sort feature importances in descending order and get the top 10 features
+top_indices = np.argsort(feature_importances)[::-1][:10]
+top_features = [feature_names[i] for i in top_indices]
+top_importances = [feature_importances[i] for i in top_indices]
+
+# Create a bar plot to visualize feature importances
+plt.figure(figsize=(10, 6))
+plt.barh(range(10), top_importances, align='center',color='black')
+plt.yticks(range(10), top_features)
+plt.xlabel('Feature Importance')
+plt.title('===Top 10 Feature Importances===')
+plt.show()
